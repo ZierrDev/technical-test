@@ -1,6 +1,31 @@
 const express = require("express");
+const Product = require("../models/product");
 const router = express.Router();
 let products = [];
+
+//--------------ERRORES--------------------//
+
+const validarProducto = (body) => {
+  const errores = [];
+  //valida si no hay nombre, no es texto o es un espacio en blanco ""
+  if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
+    errores.push("El campo 'nombre' es obligatorio y debe ser texto");
+  }
+  //valida si el precio no esta definido o si esta vacio
+  if (body.price === undefined || body.price === null) {
+    errores.push("El campo 'price' es obligatorio");
+  } else if (
+    //adiocionalmente valida si el tipo no es numerico, si es un numero valido o si es menor a 0
+    typeof body.price !== "number" ||
+    isNaN(body.price) ||
+    body.price < 0
+  ) {
+    errores.push("El campo 'price' debe ser un numero mayor o igual a 0");
+  }
+  return errores;
+};
+
+//----------------RUTAS---------------//
 
 // GET /products - Get all products
 router.get("/", (req, res) => {
@@ -9,14 +34,20 @@ router.get("/", (req, res) => {
 
 // POST /products - Create product
 router.post("/", (req, res) => {
+  //validar el producto
+  const errores = validarProducto(req.body);
+  if (errores.length > 0) {
+    return res.status(400).json({ errors: errores });
+  }
+  //crear el producto
   const { name, descr, price } = req.body;
-  const newProduct = {
-    id: products.length + 1,
-    name,
-    descr,
+  const newProduct = new Product(
+    products.length + 1,
+    name.trim(),
+    descr || "",
     price,
-    creationDate: new Date(),
-  };
+    new Date(),
+  );
   products.push(newProduct);
   res.status(201).json(newProduct);
 });
@@ -47,6 +78,12 @@ router.get("/:id", (req, res) => {
 
 //PUT /products/:id - Actualizar producto
 router.put("/:id", (req, res) => {
+  //validar el producto
+  const errores = validarProducto(req.body);
+  if (errores.length > 0) {
+    return res.status(400).json({ errors: errores });
+  }
+  //actualizar el producto
   const id = parseInt(req.params.id, 10);
   const index = products.findIndex((p) => p.id === id);
   //si findIndex no encuentra nada, devuelve -1:
@@ -56,13 +93,14 @@ router.put("/:id", (req, res) => {
 
   const { name, descr, price } = req.body;
 
-  products[index] = {
-    ...products[index],
-    name,
-    descr,
+  products[index] = new Product(
+    id,
+    name.trim(),
+    descr || "",
     price,
-    updateDate: new Date(),
-  };
+    products[index].creationDate,
+    new Date(),
+  );
   res.status(200).json(products[index]);
 });
 
